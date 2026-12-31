@@ -51,3 +51,12 @@ The manual physical microphone check remains unrun. Speech, Ollama and SMTP test
 - Changed: model providers are local Ollama or opt-in Claude (added `@anthropic-ai/sdk`). New command `ask NAME to REQUEST`. This closes the open item about unused instructions and prompts.
 - Verified: typecheck, 45 automated tests, build and browser smoke test passed. Desktop and phone layouts checked in screenshots.
 - Open: no real model has been run yet. Ollama is not installed on this computer and no Claude credentials were used, so tests use fake models. Agents only write text; they have no web, email or file tools. A task blocked by an unfinished dependency must be started again by a person.
+
+## 2026-12-31: First runs with real local models
+
+- Changed: documentation only. The README now suggests `qwen3:4b` as a starting model.
+- Verified: `ai_work` ran end to end through Ollama on a 16 GB computer without a graphics card, each time in one attempt and ending in awaiting_review. Results were checked against answers worked out by hand. This closes the "no real model" open item above.
+  - `gemma3:4b`: quotation comparison in 53s, wrong totals and wrong supplier.
+  - `qwen3:4b`: same comparison in 254s and a stationery reorder list in 283s, both correct. About 4.8 GB of memory in use.
+  - `qwen3:8b`: ran out of free memory before answering a short test prompt, so it was never used for a task.
+- Open: only two tasks were tried with `qwen3:4b`. Its completion notes made untrue claims in both, although the output was right, so reviewers should check the output and not rely on the note.

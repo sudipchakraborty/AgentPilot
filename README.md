@@ -30,7 +30,7 @@ Agents need a text model to do written work on their own. Copy `.env.example` to
 
 | Option | Settings | Where task text goes |
 | --- | --- | --- |
-| Ollama, free and local | Install [Ollama](https://ollama.com), pull a model, then set `AGENTPILOT_OLLAMA_MODEL` to its name | Stays on this computer |
+| Ollama, free and local | Install [Ollama](https://ollama.com), pull a model (`ollama pull qwen3:4b` is a tested starting point for a 16 GB computer), then set `AGENTPILOT_OLLAMA_MODEL` to its name | Stays on this computer |
 | Claude API, paid per use | `AGENTPILOT_AI_PROVIDER=claude`, then run `ant auth login` or set `ANTHROPIC_API_KEY` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) | Sent to Anthropic |
 
 The default Claude model is `claude-opus-5-6`, which requires 30-day data retention. Set `AGENTPILOT_CLAUDE_MODEL` to use another. If a request is declined by a safety check, the API may answer with a fallback Claude model.
