@@ -29,3 +29,17 @@ The manual physical microphone check remains unrun. Speech, Ollama and SMTP test
 - Verified the running demo on Windows in Chrome. The Manager overview loaded and the worker showed online.
 - Before publishing to `origin/main`, reran the typecheck, all 37 automated tests, the production build, and the Chrome smoke test. `npm.cmd audit --audit-level=high` reported zero vulnerabilities.
 - Reviewed the files for publication and removed a trailing blank line flagged by Git. Local credentials, data, dependencies, and build artifacts stay out of the commit.
+
+## 2026-12-31: Claude Code takes over from Codex
+
+- Changed: added `CLAUDE.md` with working rules, a file map, invariants and common change recipes. No application code changed.
+- Verified: typecheck passed, 37 automated tests passed, build passed, browser smoke test passed.
+- Open, found while reading the code and not fixed:
+  - The audit log dialog never shows before/after values. `web/reporting.tsx` reads `before_summary`/`after_summary`; the API returns `before_json`/`after_json`.
+  - The schedule form allows a 10 second polling interval, but the server minimum is 15 (`web/task-editor.tsx`, `server/worker/schedule.ts`).
+  - Agent instructions, Manager instructions and task prompts are stored but not used during execution. Only the `cash_book` and `email_draft` adapters run, and the reply draft body is fixed text.
+
+## 2026-12-31: Audit log and polling interval fixes
+
+- Changed: the audit log dialog now shows before/after values (`web/reporting.tsx`), and the schedule form uses the server's 15 second polling minimum (`web/task-editor.tsx`). This closes the first two open items in the entry above. The browser smoke test covers both.
+- Verified: typecheck, 37 automated tests, build and browser smoke test passed.

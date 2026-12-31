@@ -124,13 +124,13 @@ function NotificationEditor({ api, workspace, close, changed }: { api: Api; work
 }
 
 export function AuditLog({ api, timezone, close }: { api: Api; timezone: string; close(): void }) {
-  type Entry = { id: string; actor?: string; actor_id?: string; action: string; entity?: string; entity_type?: string; entity_id?: string; at?: string; created_at?: string; before_summary?: unknown; after_summary?: unknown };
+  type Entry = { id: string; actor_id: string; action: string; entity_id: string; at: string; before_json: string; after_json: string };
   const [items, setItems] = useState<Entry[]>();
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    api.request<Entry[] | { entries: Entry[] }>('/audit').then(value => { if (active) setItems(Array.isArray(value) ? value : value.entries); }, problem => { if (active) setError(errorMessage(problem)); });
+    api.request<Entry[]>('/audit').then(value => { if (active) setItems(value); }, problem => { if (active) setError(errorMessage(problem)); });
     return () => { active = false; };
   }, [api]);
-  return <Dialog title="Workspace audit log" close={close} wide><ErrorBox>{error}</ErrorBox>{!items && !error && <p role="status">Loading audit entries…</p>}{items?.length ? items.map(item => <details className="evidence-item" key={item.id}><summary>{label(item.action)} · {formatDate(item.at || item.created_at, timezone)}</summary><dl className="detail-grid"><div><dt>Actor</dt><dd>{item.actor || item.actor_id || 'Worker'}</dd></div><div><dt>Entity</dt><dd>{label(item.entity || item.entity_type)} {item.entity_id}</dd></div></dl>{item.before_summary !== undefined && <p>Before <code>{JSON.stringify(item.before_summary)}</code></p>}{item.after_summary !== undefined && <p>After <code>{JSON.stringify(item.after_summary)}</code></p>}</details>) : items && <Empty icon="file">No recorded activity.</Empty>}</Dialog>;
+  return <Dialog title="Workspace audit log" close={close} wide><ErrorBox>{error}</ErrorBox>{!items && !error && <p role="status">Loading audit entries…</p>}{items?.length ? items.map(item => <details className="evidence-item" key={item.id}><summary>{label(item.action)} · {formatDate(item.at, timezone)}</summary><dl className="detail-grid"><div><dt>Actor</dt><dd>{item.actor_id}</dd></div><div><dt>Entity</dt><dd>{item.entity_id}</dd></div></dl>{item.before_json !== '{}' && <p>Before <code className="wrap">{item.before_json}</code></p>}{item.after_json !== '{}' && <p>After <code className="wrap">{item.after_json}</code></p>}</details>) : items && <Empty icon="file">No recorded activity.</Empty>}</Dialog>;
 }
