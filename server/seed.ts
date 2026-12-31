@@ -27,9 +27,9 @@ export function seedDemo(db: Db, workspace: Workspace, clock?: Clock): void {
         key, 'demo-company', department, name, key + '@example.test', role);
     }
     run(db, 'INSERT INTO agents VALUES (?,?,?,?,?,?,?,?,?,?)', 'nandini', 'demo-company', 'purchase', 'Nandini',
-      'Purchase Coordinator', '["manual","cash_book"]', 'Check purchase records and attach verifiable evidence.', 'available', 1, 0);
+      'Purchase Coordinator', '["manual","ai_work","cash_book"]', 'Check purchase records and attach verifiable evidence.', 'available', 1, 0);
     run(db, 'INSERT INTO agents VALUES (?,?,?,?,?,?,?,?,?,?)', 'oishi', 'demo-company', 'purchase', 'Oishi',
-      'Vendor Communications', '["manual","email_draft"]', 'Prepare replies for review using the approved local draft adapter.', 'available', 1, 0);
+      'Vendor Communications', '["manual","ai_work","email_draft"]', 'Prepare replies for review using the approved local draft adapter.', 'available', 1, 0);
     const owner = office.demoActor('demo-owner');
     office.saveTask(owner, { title: 'Review vendor quotation checklist', department_id: 'purchase', agent_id: 'nandini', priority: 'high',
       objective: 'Review the purchase quotation checklist for completeness.', acceptance: 'Attach the reviewed checklist with any missing items flagged.',

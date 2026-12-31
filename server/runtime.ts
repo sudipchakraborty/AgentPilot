@@ -3,7 +3,7 @@ import { id } from './db.ts';
 import { deliverOne } from './notifications.ts';
 import type { Office } from './office.ts';
 import { workerOptions } from './work-control.ts';
-import { tickWorker } from './worker/index.ts';
+import { configuredWorkModel, tickWorker, workNextTask } from './worker/index.ts';
 
 function smtpTransport(office: Office, env: NodeJS.ProcessEnv) {
   if (office.demo || env.AGENTPILOT_SMTP_ENABLED !== '1') return;
@@ -23,11 +23,19 @@ function smtpTransport(office: Office, env: NodeJS.ProcessEnv) {
 /** Start one bounded worker and outbox polling loop using the caller's office. */
 export function startWorker(office: Office, env = process.env) {
   const smtp = smtpTransport(office, env);
-  const options = workerOptions(office, 'worker-' + id());
+  const options = workerOptions(office, 'worker-' + id(), configuredWorkModel(env));
+  const stopping = new AbortController();
+  let working: Promise<unknown> | undefined;
   let delivery: Promise<unknown> | undefined;
   const tick = () => {
     try {
       tickWorker(office.db, options);
+      // One AI task at a time per worker. Others wait in the queue in order.
+      if (!working && !stopping.signal.aborted) {
+        working = workNextTask(office.db, options, stopping.signal)
+          .catch(() => console.error('AI worker tick failed. Check the database and provider configuration.'))
+          .finally(() => { working = undefined; });
+      }
       if (smtp && !delivery) {
         delivery = deliverOne(office.db, smtp.send, office.clock)
           .catch(() => console.error('Outbox worker tick failed. Check database and configuration.'))
@@ -41,6 +49,8 @@ export function startWorker(office: Office, env = process.env) {
   const interval = setInterval(tick, 1000);
   return async () => {
     clearInterval(interval);
+    stopping.abort();
+    await working;
     await delivery;
     smtp?.close();
   };

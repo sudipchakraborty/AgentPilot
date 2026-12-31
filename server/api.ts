@@ -13,7 +13,7 @@ import { createManagerService, ManagerCommandError } from './manager/index.ts';
 import { executeManagerAction, managerScope } from './manager/office-integration.ts';
 import { createOllamaCommandProvider } from './manager/provider.ts';
 import { cancelWork, queueNow, saveSchedule } from './work-control.ts';
-import { putSimulatedEmail, readWorkerHeartbeat, WorkerValidationError } from './worker/index.ts';
+import { configuredWorkModel, putSimulatedEmail, readWorkerHeartbeat, WorkerValidationError } from './worker/index.ts';
 
 const cookieName = 'agentpilot_session';
 const maxBodyBytes = 3_000_000;
@@ -107,6 +107,7 @@ export function createOfficeServer(office: Office, options: { staticRoot?: strin
     }
   }
   const manager = createManagerService({ db: office.db, clock: office.clock, ai: ollama });
+  const workModel = configuredWorkModel(env)?.label ?? null;
   const staticRoot = resolve(options.staticRoot ?? join('dist', 'web'));
 
   function authenticate(request: IncomingMessage) {
@@ -131,7 +132,7 @@ export function createOfficeServer(office: Office, options: { staticRoot?: strin
       departments: office.departments(viewer), agents: office.agents(viewer), tasks: office.tasks(viewer),
       ...office.scopedWork(viewer), ...office.notices(viewer), metrics: metrics(office, viewer),
       worker: worker ? { online: worker.online, last_seen_at: worker.observed_at } : { online: false, last_seen_at: null },
-      settings: policy, providers: { ai: Boolean(ollama), smtp: !office.demo && env.AGENTPILOT_SMTP_ENABLED === '1' },
+      settings: policy, providers: { ai: Boolean(ollama), work: workModel, smtp: !office.demo && env.AGENTPILOT_SMTP_ENABLED === '1' },
     };
   }
 

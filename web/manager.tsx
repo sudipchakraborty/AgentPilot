@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ManagerResponse } from '../server/manager/types.ts';
-import { type Api, errorMessage, label } from './api.ts';
+import { type Api, type Employee, errorMessage, label } from './api.ts';
 import { ErrorBox, StatusPill } from './components.tsx';
 import { Icon } from './icons.tsx';
 import { nativeSpeechProvider, type SpeechLocale, type SpeechProvider } from './voice.ts';
 
-export function ManagerCommand({ api, managerName, afterConfirm, aiEnabled, speech = nativeSpeechProvider() }: { api: Api; managerName: string; afterConfirm(): void; aiEnabled: boolean; speech?: SpeechProvider }) {
+export function ManagerCommand({ api, managerName, afterConfirm, aiEnabled, agent, department, speech = nativeSpeechProvider() }: { api: Api; managerName: string; afterConfirm(): void; aiEnabled: boolean; agent?: Employee; department?: string; speech?: SpeechProvider }) {
   const [command, setCommand] = useState('');
   const [provider, setProvider] = useState('local');
   const [preview, setPreview] = useState<ManagerResponse>();
@@ -18,6 +18,9 @@ export function ManagerCommand({ api, managerName, afterConfirm, aiEnabled, spee
   const [locale, setLocale] = useState<SpeechLocale>('en-IN');
   const [recording, setRecording] = useState(false);
   const capture = useRef<ReturnType<SpeechProvider['listen']> | null>(null);
+  const name = agent ? `${agent.name}${department ? ` in ${department}` : ''}` : 'Nandini in Purchase';
+  const examples = agent ? [`status ${name}`, `ask ${name} to draft a weekly status update`, `assign Reconcile slips to ${name}`]
+    : ['status', 'ask Nandini to draft a vendor checklist', 'create agent Mina in Purchase', 'assign Reconcile slips to Nandini in Purchase', 'add ₹15 chai expense to Office Cash Book', 'Nandini এর অবস্থা দেখাও'];
   const proposal = preview?.kind === 'proposal' ? preview : undefined;
 
   useEffect(() => () => capture.current?.abort(), []);
@@ -96,6 +99,6 @@ export function ManagerCommand({ api, managerName, afterConfirm, aiEnabled, spee
         <div className="toolbar-row"><button type="button" className="button" onClick={() => setPreview(undefined)} disabled={working}>Dismiss</button><button type="button" className="button button-primary" onClick={() => void confirm()} disabled={working || recording}>Confirm action</button></div>
       </>}
     </div>}
-    <details className="command-examples"><summary>Command examples</summary><ul>{['status', 'status Nandini', 'create agent Mina in Purchase', 'assign Reconcile slips to Nandini in Purchase', 'add ₹15 chai expense to Office Cash Book', 'Nandini এর অবস্থা দেখাও'].map(example => <li key={example}><button type="button" className="text-button" onClick={() => edit(example)}>{example}</button></li>)}</ul></details>
+    <details className="command-examples"><summary>Command examples</summary><ul>{examples.map(example => <li key={example}><button type="button" className="text-button" onClick={() => edit(example)}>{example}</button></li>)}</ul></details>
   </section>;
 }

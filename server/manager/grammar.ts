@@ -6,6 +6,7 @@ export type Intent =
   | { kind: 'create_company' | 'create_department'; name: string }
   | { kind: 'create_agent'; name: string; department: string }
   | { kind: 'assign_task'; title: string; assignee: string }
+  | { kind: 'ask_agent'; assignee: string; request: string }
   | { kind: 'assign_existing_task'; task: string; assignee: string }
   | { kind: 'edit_task'; task: string; prompt: string }
   | { kind: 'reassign_task'; task: string; assignee: string }
@@ -25,6 +26,8 @@ const commandPatterns: readonly CommandMatch[] = [
   { pattern: /^(.+?)\s+নামে বিভাগ তৈরি (?:করো|করুন)$/u, parse: p => ({ kind: 'create_department', name: p[1]! }) },
   { pattern: /^create agent\s+(.+?)\s+in\s+(.+)$/iu, parse: p => ({ kind: 'create_agent', name: p[1]!, department: p[2]! }) },
   { pattern: /^(.+?)\s+বিভাগে\s+(.+?)\s+নামে এজেন্ট তৈরি (?:করো|করুন)$/u, parse: p => ({ kind: 'create_agent', name: p[2]!, department: p[1]! }) },
+  { pattern: /^ask\s+(.+?)\s+to\s+([\s\S]+)$/iu, parse: p => ({ kind: 'ask_agent', assignee: p[1]!, request: p[2]! }) },
+  { pattern: /^(.+?)\s+কে\s+বলো\s+([\s\S]+)$/u, parse: p => ({ kind: 'ask_agent', assignee: p[1]!, request: p[2]! }) },
   { pattern: /^assign existing\s+(.+?)\s+to\s+(.+)$/iu, parse: p => ({ kind: 'assign_existing_task', task: p[1]!, assignee: p[2]! }) },
   { pattern: /^assign\s+(.+?)\s+to\s+(.+)$/iu, parse: p => ({ kind: 'assign_task', title: p[1]!, assignee: p[2]! }) },
   { pattern: /^(.+?)\s+কাজটি\s+(.+?)\s+কে\s+দাও$/u, parse: p => ({ kind: 'assign_task', title: p[1]!, assignee: p[2]! }) },

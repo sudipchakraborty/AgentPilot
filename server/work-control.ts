@@ -3,11 +3,11 @@ import { conflict, requireRole, workRoles } from './model.ts';
 import type { Body, Task, Viewer } from './model.ts';
 import type { Office } from './office.ts';
 import { cancelTaskRuns, enqueueManual, setSchedule } from './worker/index.ts';
-import type { WorkerOptions } from './worker/index.ts';
+import type { WorkerOptions, WorkModel } from './worker/index.ts';
 
 /** Pass only the transition writer and clock into the reusable execution worker. */
-export function workerOptions(office: Office, workerId?: string): WorkerOptions {
-  return { workerId, clock: office.clock, onTransition: event => office.workerTransition(event) };
+export function workerOptions(office: Office, workerId?: string, model?: WorkModel): WorkerOptions {
+  return { workerId, ai: model && { model, files: office.workspace }, clock: office.clock, onTransition: event => office.workerTransition(event) };
 }
 
 function activeDepartment(office: Office, viewer: Viewer, taskId: string): Task {

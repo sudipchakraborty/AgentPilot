@@ -140,7 +140,7 @@ export class Organization {
       const availability = enumOf(input.availability ?? before?.availability ?? 'available', ['available', 'busy', 'offline'], 'availability');
       const enabled = boolOf(input.enabled ?? before?.enabled ?? true, 'Enabled');
       const archived = boolOf(input.archived ?? before?.archived ?? false, 'Archived');
-      const capabilities = listOf(input.capabilities ?? before?.capabilities ?? ['manual'], 'Capability');
+      const capabilities = listOf(input.capabilities ?? before?.capabilities ?? (viewer.role === 'owner' || viewer.role === 'admin' ? ['manual', 'ai_work'] : ['manual']), 'Capability');
       if (viewer.role === 'lead' || viewer.role === 'manager') {
         const previous = new Set(before?.capabilities ?? []);
         // A Manager or lead can assign the manual capability; only Owner/Admin can grant adapter access.

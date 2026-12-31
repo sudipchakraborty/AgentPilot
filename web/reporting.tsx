@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type Api, type Metric, type Metrics, type Viewer, type Workspace, canManageCompany, canManageWork, errorMessage, formatDate, label } from './api.ts';
+import { type Api, type Metric, type Metrics, type Viewer, type Workspace, canManageCompany, canManageWork, duration, errorMessage, formatDate, label } from './api.ts';
 import { Dialog, Empty, ErrorBox, Field, PanelHeading, StatusPill } from './components.tsx';
 import { Icon } from './icons.tsx';
 import { Editor } from './task-editor.tsx';
@@ -9,13 +9,6 @@ type OpenTask = (id: string, runId?: string) => void;
 function count(row: Metric, key: string) { return Number(row[key] || 0); }
 function rate(row: Metric, numerator: string, denominator: string) {
   return count(row, denominator) ? `${Math.round(count(row, numerator) / count(row, denominator) * 100)}% (${count(row, numerator)}/${count(row, denominator)})` : '—';
-}
-function duration(seconds: unknown) {
-  if (seconds === null || seconds === undefined) return '—';
-  const value = Math.round(Number(seconds));
-  if (value < 60) return `${value} s`;
-  if (value < 3600) return `${Math.floor(value / 60)}m ${value % 60}s`;
-  return `${Math.floor(value / 3600)}h ${Math.floor(value % 3600 / 60)}m`;
 }
 
 export function Reports({ api, workspace, openTask }: { api: Api; workspace: Workspace; openTask: OpenTask }) {
@@ -48,17 +41,17 @@ export function Reports({ api, workspace, openTask }: { api: Api; workspace: Wor
   const matchingTasks = workspace.tasks.filter(task => taskIds.has(task.id) && !matchingRuns.some(run => run.task_id === task.id));
 
   return <>
-    <header className="page-heading"><div><h1>Agent performance</h1><p>Review assignments, execution and verified outcomes by employee.</p></div></header>
+    <header className="page-heading"><div><h1>Agent performance</h1><p>Review assignments, execution and verified outcomes by agent.</p></div></header>
     <section className="panel report-panel">
       <div className="report-filters form-grid">
         <Field label="From"><input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} /></Field>
         <Field label="Through"><input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} /></Field>
         <Field label="Department"><select value={department} onChange={event => { setDepartment(event.target.value); setAgent(''); }}><option value="">All accessible departments</option>{workspace.departments.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field>
-        <Field label="Employee"><select value={agent} onChange={event => setAgent(event.target.value)}><option value="">All employees</option>{workspace.agents.filter(item => !department || item.department_id === department).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field>
+        <Field label="Agent"><select value={agent} onChange={event => setAgent(event.target.value)}><option value="">All agents</option>{workspace.agents.filter(item => !department || item.department_id === department).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field>
       </div>
       <ErrorBox>{error}</ErrorBox>
       {loading ? <p role="status" className="loading-line">Loading performance…</p> : !error && <>
-        {result?.rows.length ? <div className="table-scroll"><table><thead><tr>{['Employee', 'Assigned', 'Executed', 'Verified completion', 'On time', 'Avg. finish', 'Failures', 'Retries', 'Blocked time', 'Cancelled'].map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead><tbody>
+        {result?.rows.length ? <div className="table-scroll"><table><thead><tr>{['Agent', 'Assigned', 'Executed', 'Verified completion', 'On time', 'Avg. finish', 'Failures', 'Retries', 'Blocked time', 'Cancelled'].map(title => <th scope="col" key={title}>{title}</th>)}</tr></thead><tbody>
           {result.rows.map((row, index) => <tr key={`${row.agent_id}-${row.department_id}-${index}`}><th scope="row"><button type="button" className="text-button" onClick={() => setDrill(row)}>{row.agent_name || 'Unassigned'}</button><small>{workspace.departments.find(dept => dept.id === row.department_id)?.name}</small></th><td>{count(row, 'assigned')}</td><td>{count(row, 'executed')}</td><td>{rate(row, 'completion_verified', 'eligible_completion')}</td><td>{rate(row, 'on_time', 'due_verified')}</td><td>{duration(row.average_finish_seconds)}</td><td>{count(row, 'failures')}</td><td>{count(row, 'retries')}</td><td>{duration(row.blocked_seconds)}</td><td>{count(row, 'cancelled')}</td></tr>)}
         </tbody></table></div> : <Empty icon="chart">No performance data for the selected period.</Empty>}
         {result?.definitions && <details className="report-definitions"><summary>Metric definitions and denominators</summary><dl>{Object.entries(result.definitions).map(([key, value]) => <div key={key}><dt>{label(key)}</dt><dd>{value}</dd></div>)}</dl></details>}

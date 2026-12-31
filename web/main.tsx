@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { type Api, type Employee, type Identity, type Workspace, createApi, errorMessage, label } from './api.ts';
 import { Avatar, Dialog, Empty, ErrorBox, Field } from './components.tsx';
 import { Icon } from './icons.tsx';
-import { AgentWorkspace, Overview, Sidebar, type Page } from './office-view.tsx';
+import { AgentSpace } from './agent-space.tsx';
+import { Insights } from './insights.tsx';
+import { Overview, Sidebar, type Page } from './office-view.tsx';
 import { OpenWorkspace, Organization, OrganizationEditor, SimulatedInbox } from './organization.tsx';
 import { AuditLog, Notifications, Reports } from './reporting.tsx';
 import { Editor, TaskEditor } from './task-editor.tsx';
@@ -13,11 +15,18 @@ import './styles.css';
 type Bootstrap = Workspace | { demo: false; viewer: null };
 type Modal = 'workspace' | 'export' | 'help' | 'support' | 'incoming' | 'audit';
 type OrgModal = Parameters<typeof OrganizationEditor>[0]['modal'];
+type Panels = { left: boolean; right: boolean };
 const defaults: Identity = { user: '', company: '' };
 
 function loadIdentity(): Identity {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem('agentpilot.identity') || '{}') }; }
   catch { return { ...defaults }; }
+}
+
+function loadPanels(): Panels {
+  const fallback = { left: false, right: window.innerWidth <= 1170 };
+  try { return { ...fallback, ...JSON.parse(localStorage.getItem('agentpilot.panels') || '{}') }; }
+  catch { return fallback; }
 }
 
 function App() {
@@ -30,6 +39,7 @@ function App() {
   const [organizationEditor, setOrganizationEditor] = useState<OrgModal>();
   const [modal, setModal] = useState<Modal>();
   const [sidebar, setSidebar] = useState(false);
+  const [collapsed, setCollapsed] = useState(loadPanels);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const sequence = useRef(0);
@@ -56,6 +66,12 @@ function App() {
     const timeout = window.setTimeout(() => setToast(''), 3200);
     return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  function togglePanel(side: keyof Panels) {
+    const next = { ...collapsed, [side]: !collapsed[side] };
+    setCollapsed(next);
+    localStorage.setItem('agentpilot.panels', JSON.stringify(next));
+  }
 
   function navigate(next: Page) {
     setPage(next); setSidebar(false);
@@ -118,18 +134,19 @@ function App() {
       </div></details></div>
     </header>
     <div className="app-body">
-      <Sidebar key={data.company.id} workspace={data} page={page} selectPage={navigate} employee={employee} selectEmployee={id => { setEmployee(id); navigate('agents'); }} addEmployee={() => setOrganizationEditor({ kind: 'agent' })} display={sidebar} />
+      <Sidebar key={data.company.id} workspace={data} page={page} selectPage={navigate} employee={employee} selectEmployee={id => { setEmployee(id); navigate('agents'); }} addEmployee={() => setOrganizationEditor({ kind: 'agent' })} display={sidebar} collapsed={collapsed.left} toggle={() => { if (sidebar) setSidebar(false); else togglePanel('left'); }} />
       <main ref={main} className="main-area" id="main-content">
         <div className="main-inner">
-          <div className="breadcrumb"><button type="button" onClick={() => navigate('overview')}>{data.company.name}</button><Icon name="right" size={13} /><span>{page === 'agents' ? selectedAgent?.name || 'Employees' : page === 'reports' ? 'Performance' : label(page)}</span></div>
+          <div className="breadcrumb"><button type="button" onClick={() => navigate('overview')}>{data.company.name}</button><Icon name="right" size={13} /><span>{page === 'agents' ? selectedAgent?.name || 'Agents' : page === 'reports' ? 'Performance' : label(page)}</span></div>
           <ErrorBox>{error}</ErrorBox>
           {page === 'overview' && <Overview workspace={data} api={api} openTask={openTask} createTask={() => setTaskEditor({})} changed={changed} selectPage={navigate} />}
-          {page === 'agents' && (selectedAgent ? <AgentWorkspace key={selectedAgent.id} workspace={data} agent={selectedAgent} openTask={openTask} createTask={() => setTaskEditor({ employee: selectedAgent })} editAgent={() => setOrganizationEditor({ kind: 'agent', agent: selectedAgent })} /> : <Empty icon="people">Choose an employee from the sidebar.</Empty>)}
+          {page === 'agents' && (selectedAgent ? <AgentSpace key={selectedAgent.id} api={api} changed={changed} workspace={data} agent={selectedAgent} openTask={openTask} createTask={() => setTaskEditor({ employee: selectedAgent })} editAgent={() => setOrganizationEditor({ kind: 'agent', agent: selectedAgent })} /> : <Empty icon="people">Choose an agent from the sidebar.</Empty>)}
           {page === 'organization' && <Organization workspace={data} open={setOrganizationEditor} />}
           {page === 'reports' && <Reports api={api} workspace={data} openTask={openTask} />}
           {page === 'notifications' && <Notifications api={api} workspace={data} changed={changed} openTask={openTask} simulate={() => setModal('incoming')} audit={() => setModal('audit')} />}
         </div>
       </main>
+      <Insights workspace={data} agent={page === 'agents' ? selectedAgent || undefined : undefined} collapsed={collapsed.right} toggle={() => togglePanel('right')} openTask={openTask} />
     </div>
     {toast && <div className="toast" role="status"><Icon name="check" size={17} /> {toast}</div>}
     {task && <TaskWorkspace key={`${task.id}-${task.runId || ''}`} api={api} workspace={data} taskId={task.id} selectedRunId={task.runId} close={() => setTask(undefined)} changed={changed} />}
@@ -160,9 +177,9 @@ function Login({ api, reload }: { api: Api; reload(): void }) {
 function Help({ page, close }: { page: Page; close(): void }) {
   const context: Record<Page, [string, string]> = {
     overview: ['Preview a Manager command', 'Type a supported command or use voice capture. Preview the proposed change, check who and when, then confirm. Status commands are read-only.'],
-    agents: ['Open an employee workspace', 'Filter by department or search by name. Open an assignment to manage its instructions, schedule, evidence and history. Use Handover to preserve prior work when changing the assignee.'],
-    organization: ['Manage departments and employees', 'Open a department or employee editor to update its settings. Archived records can be included in search. Owners and admins manage company settings and human workspace access.'],
-    reports: ['Check how metrics are counted', 'Filter the performance table by local date, department and employee. Select an employee’s row to open supporting records. Metric definitions explain the denominator and date basis.'],
+    agents: ['Give an agent work', 'Describe the result under New task and assign it. An AI agent works until the result is ready or it needs an answer. Open a task card to follow progress, approve the result, or send it back with feedback. The full view has schedules, files, history and handover.'],
+    organization: ['Manage departments and agents', 'Open a department or agent editor to update its settings. Archived records can be included in search. Owners and admins manage company settings and human workspace access.'],
+    reports: ['Check how metrics are counted', 'Filter the performance table by local date, department and agent. Select an agent’s row to open supporting records. Metric definitions explain the denominator and date basis.'],
     notifications: ['Review delivery status', 'Open a notice to view its task or mark it read. Select an outbox row to inspect a confirmation. Demo incoming mail goes through the task’s reply-draft review.'],
   };
   return <Dialog title="AgentPilot help" close={close}><div className="help-content"><h3>{context[page][0]}</h3><p>{context[page][1]}</p><h3>Work on a prompt outside AgentPilot</h3><p>Export a task’s Markdown, edit the instructions, then validate the file under Review import. The saved version is checked before the new revision is accepted.</p><h3>Check a run that stopped</h3><p>Open Runs and evidence to see its status, error, next action and supporting files. Review the evidence before marking work verified.</p></div></Dialog>;

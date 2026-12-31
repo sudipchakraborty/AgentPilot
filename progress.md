@@ -43,3 +43,11 @@ The manual physical microphone check remains unrun. Speech, Ollama and SMTP test
 
 - Changed: the audit log dialog now shows before/after values (`web/reporting.tsx`), and the schedule form uses the server's 15 second polling minimum (`web/task-editor.tsx`). This closes the first two open items in the entry above. The browser smoke test covers both.
 - Verified: typecheck, 37 automated tests, build and browser smoke test passed.
+
+## 2026-12-31: Three-panel office and agents that do the work
+
+- Changed: collapsible agent panel (left), agent space with a task/command box and collapsible task cards (middle), collapsible metrics (right). Main files: `web/agent-space.tsx`, `web/insights.tsx`, `web/office-view.tsx`, `web/main.tsx`.
+- Changed: new `ai_work` capability. Agents work in saved steps until done, ask when blocked, retry after failures, redo rejected work with feedback, and read approved results of dependencies. Main files: `server/worker/ai.ts`, `server/worker/models.ts`, `server/migrations/005-ai-work.sql`.
+- Changed: model providers are local Ollama or opt-in Claude (added `@anthropic-ai/sdk`). New command `ask NAME to REQUEST`. This closes the open item about unused instructions and prompts.
+- Verified: typecheck, 45 automated tests, build and browser smoke test passed. Desktop and phone layouts checked in screenshots.
+- Open: no real model has been run yet. Ollama is not installed on this computer and no Claude credentials were used, so tests use fake models. Agents only write text; they have no web, email or file tools. A task blocked by an unfinished dependency must be started again by a person.

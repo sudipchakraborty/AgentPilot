@@ -198,7 +198,7 @@ export function resolveCommand(intent: Intent, scope: ManagerScope): StatusResul
   const catalog = scopedCatalog(scope);
   const who = (agent: Agent) => `${agent.name} · ${departmentName(catalog, agent.department_id)}`;
   if (intent.kind === 'status') return status(catalog, intent.target);
-  authorize(scope, intent.kind === 'cash_book' || intent.kind === 'email_draft' ? 'assign_task' : intent.kind);
+  authorize(scope, intent.kind === 'ask_agent' || intent.kind === 'cash_book' || intent.kind === 'email_draft' ? 'assign_task' : intent.kind);
   switch (intent.kind) {
     case 'create_company': {
       const name = field(intent.name, 'a company name');
@@ -217,6 +217,15 @@ export function resolveCommand(intent: Intent, scope: ManagerScope): StatusResul
       const agent = findAgent(catalog, intent.assignee);
       const title = field(intent.title, 'a task title');
       return proposal(assignment(catalog, agent, title), who(agent), `Assign task ${title}`);
+    }
+    case 'ask_agent': {
+      const agent = employeeForCapability(catalog, 'ai_work', intent.assignee);
+      const prompt = intent.request.trim();
+      if (!prompt || prompt.length > 12_000 || prompt.includes('\u0000')) reject('Enter a request between 1 and 12,000 characters.');
+      const line = prompt.split(/\r?\n/u)[0]!;
+      const title = field(line.length > 80 ? line.slice(0, 79).trimEnd() + '…' : line, 'a request');
+      return proposal({ ...assignment(catalog, agent, title), capability: 'ai_work', inputs: undefined, prompt }, who(agent), `AI task: ${prompt}`,
+        'Starts when you confirm. You review the result.');
     }
     case 'cash_book': {
       const agent = employeeForCapability(catalog, 'cash_book', intent.assignee);

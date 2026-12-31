@@ -1,5 +1,7 @@
 import { all, id, one, run, tx, type Db } from '../db.ts';
 import { actionAdapters, type ActionAdapter } from './adapters.ts';
+import type { WorkModel } from './models.ts';
+import type { Workspace } from '../workspace.ts';
 import { advanceSchedule, occurrenceWindow, scheduledKey, WorkerValidationError, type Schedule } from './schedule.ts';
 
 export interface WorkerTransition {
@@ -18,6 +20,8 @@ export interface WorkerOptions {
   workerId?: string;
   adapters?: Readonly<Record<string, ActionAdapter>>;
   onTransition?: (event: WorkerTransition) => void;
+  /** Required for ai_work tasks. Without it they block with setup guidance. */
+  ai?: { model: WorkModel; files: Pick<Workspace, 'read' | 'write'> };
 }
 
 export interface WorkTask {
@@ -138,8 +142,9 @@ export function finishRun(db: Db, occurrence: WorkRun, state: string, now: strin
 }
 
 /** @brief Record a failed attempt and retry the same occurrence when it still has time and attempts. */
-export function failClaim(db: Db, task: WorkTask, occurrence: WorkRun, now: string, options: WorkerOptions, timedOut: boolean) {
-  const error = timedOut ? 'The execution lease expired or exceeded its time budget.' : 'The local action failed before saving valid evidence.';
+export function failClaim(db: Db, task: WorkTask, occurrence: WorkRun, now: string, options: WorkerOptions, timedOut: boolean,
+  reason = 'The local action failed before saving valid evidence.') {
+  const error = timedOut ? 'The execution lease expired or exceeded its time budget.' : reason;
   const availableAt = after(now, 5_000 * 2 ** (occurrence.attempts - 1));
   const retry = occurrence.attempts < maxAttempts && (!occurrence.window_end_at || availableAt < occurrence.window_end_at);
   const next = retry ? `The worker will retry at ${availableAt}.` : 'Review the run history and queue a new occurrence when ready.';
@@ -208,7 +213,9 @@ export function checkWork(db: Db, task: WorkTask, occurrence: WorkRun, options: 
   if (task.version !== occurrence.task_version || task.agent_id !== occurrence.assignee_id) {
     return ['Task version or assignee changed before execution.', 'Queue a new run for the current task version.'];
   }
-  if (!adapterOf(task.capability, options)) {
+  if (task.capability === 'ai_work') {
+    if (!options.ai) return ['No AI model is connected.', 'Set up Ollama or Claude in .env (see README), restart AgentPilot, then start the task again.'];
+  } else if (!adapterOf(task.capability, options)) {
     return task.capability === 'manual'
       ? ['This task requires manual work.', 'Submit an output file as evidence for review.']
       : ['The requested worker capability has no allowed adapter.', 'Choose an available workflow or mark the task as manual.'];
@@ -235,12 +242,12 @@ export function checkWork(db: Db, task: WorkTask, occurrence: WorkRun, options: 
   }
 }
 
-/** @brief Atomically claim a ready occurrence and fence its lease against competing workers. */
-export function claimNextRun(db: Db, options: WorkerOptions = {}): Claim | undefined {
+/** @brief Atomically claim a ready occurrence and fence its lease. Slow AI work has its own lane. */
+export function claimNextRun(db: Db, options: WorkerOptions = {}, lane: 'local' | 'ai' = 'local'): Claim | undefined {
   const now = nowOf(options);
   return tx(db, () => {
     const ready = all<WorkRun>(db, `SELECT * FROM runs WHERE state IN ('queued','retrying') AND available_at<=?
-      ORDER BY available_at,created_at,id LIMIT ?`, now, queueBatchSize);
+      AND (capability IS 'ai_work')=? ORDER BY available_at,created_at,id LIMIT ?`, now, Number(lane === 'ai'), queueBatchSize);
     for (const occurrence of ready) {
       const task = one<WorkTask>(db, 'SELECT * FROM tasks WHERE id=?', occurrence.task_id)!;
       if (occurrence.window_end_at && occurrence.window_end_at <= now) {

@@ -16,6 +16,7 @@
     "test:browser": "node --disable-warning=ExperimentalWarning --test tests/browser.smoke.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "nodemailer": "^10.6.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

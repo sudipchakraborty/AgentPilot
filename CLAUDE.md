@@ -29,23 +29,24 @@ Run the affected test file while working. Before finishing, run typecheck and al
 ## Map
 
 Server (`server/`)
-- `main.ts` API entry, `worker-main.ts` separate worker, `runtime.ts` 1s worker/SMTP loop, `config.ts` env and paths, `cli.ts` demo reset
+- `main.ts` API entry, `worker-main.ts` separate worker, `runtime.ts` 1s worker/AI/SMTP loop, `config.ts` env and paths, `cli.ts` demo reset
 - `api.ts` all routing in `dispatch()`, auth, `bootstrap()` payload, static files
 - `model.ts` types, input validators (`stringOf`, `enumOf`...), `HttpError`/`bad`/`conflict`/`found`, `canSee`, `requireRole`, role lists
 - `db.ts` `one`/`all`/`run`/`tx`/`readSnapshot`, migration runner; `migrations/NNN-name.sql`
 - `organization.ts` class `Organization`: companies, departments, agents, users, `audit()`
 - `office.ts` class `Office extends Organization`: tasks, versions, Markdown import/export, handover, approve, manual evidence, review, drafts, notices
 - `work-control.ts` schedule, run-now, cancel: bridges Office and worker
-- `worker/` `schedule.ts` time-zone windows, `queue.ts` enqueue/claim/lease/retry/`checkWork`, `execute.ts` run a claim, `adapters.ts` actions, `index.ts` exports and `tickWorker`
+- `worker/` `schedule.ts` time-zone windows, `queue.ts` enqueue/claim/lease/retry/`checkWork`, `execute.ts` run a claim, `adapters.ts` sync actions, `ai.ts` async multi-step `ai_work` lane, `models.ts` Ollama/Claude step providers, `index.ts` exports and `tickWorker`
 - `manager/` `grammar.ts` English/Bengali regex to intent, `resolve.ts` names to IDs, permissions and preview, `index.ts` proposal/confirm, `office-integration.ts` executes actions, `provider.ts` Ollama, `types.ts`
 - `metrics.ts`, `notifications.ts` (recipients, outbox, delivery), `auth.ts`, `workspace.ts` (safe file paths), `seed.ts`
 
 Web (`web/`)
 - `api.ts` client, all UI types, date/time-zone helpers; `main.tsx` app shell, modals, 6s bootstrap polling
-- `office-view.tsx` sidebar, overview, employee page; `task-workspace.tsx` task drawer, review; `task-editor.tsx` shared `Editor` form plus task/schedule/handover forms
+- `agent-space.tsx` agent page: composer, task cards, inline review; `insights.tsx` right metrics panel
+- `office-view.tsx` left agent panel, overview, `TaskList`; `task-workspace.tsx` task drawer, review; `task-editor.tsx` shared `Editor` form plus task/schedule/handover forms
 - `organization.tsx`, `reporting.tsx` (metrics, notifications, audit), `manager.tsx` command panel, `voice.ts`, `components.tsx`
 
-Tests (`tests/`): `core` task/import/paths, `http` API end to end, `manager` grammar and proposals, `manager-office` Manager with Office, `worker` scheduling and adapters, `voice`, `browser.smoke` UI.
+Tests (`tests/`): `core` task/import/paths, `http` API end to end, `manager` grammar and proposals, `manager-office` Manager with Office, `worker` scheduling and adapters, `ai-work` agent loop, retries, providers; `voice`, `browser.smoke` UI (uses a fake Ollama server).
 
 ## Invariants
 
@@ -55,6 +56,8 @@ Tests (`tests/`): `core` task/import/paths, `http` API end to end, `manager` gra
 - Task states: draft, assigned, queued, running, blocked, awaiting_review, verified_complete, failed, cancelled. Runs add retrying, missed, skipped, no_work.
 - Only a human review with evidence reaches verified_complete.
 - Adapters are synchronous, local, idempotent, return evidence or `no_work`, and commit with their evidence. `cash_book` needs approval first.
+- `ai_work` runs outside `tx`: claim, renew a 60s lease, save each `work_steps` row, and recheck ownership before every write. It blocks (never fails silently) on questions, setup errors and the step limit. Model text is untrusted: validate with `parseStep`, never execute it.
+- Claude is used only with `AGENTPILOT_AI_PROVIDER=claude`; a key alone must not send data out. Automated tests never call a real model.
 - Manager commands never mutate directly: preview, then confirm (15 min expiry, permissions and versions rechecked). AI output is only a command string that goes through the same parser.
 - Use the injected `clock`, never `new Date()`, in server logic. Store UTC ISO strings; money is integer paise; default zone Asia/Kolkata.
 - Never edit an applied migration; add the next numbered file. Booleans are 0/1 and JSON columns are text.
@@ -65,7 +68,7 @@ Tests (`tests/`): `core` task/import/paths, `http` API end to end, `manager` gra
 
 - Erasable TypeScript only (no enums, namespaces or parameter properties); relative imports include `.ts`/`.tsx`; use `import type` for types.
 - Parameterized SQL only. Avoid new dependencies unless asked.
-- UI strings are plain English; reuse `Editor`, `Dialog`, `Field`, `StatusPill` and existing CSS classes.
+- UI strings are plain English and say "agent" (code still uses `employee` in places); reuse `Editor`, `Dialog`, `Field`, `StatusPill` and existing CSS classes.
 
 ## Common changes, files to touch
 

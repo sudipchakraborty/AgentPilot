@@ -7,6 +7,8 @@ export { putSimulatedEmail, type ActionAdapter } from './adapters.ts';
 export { cancelTaskRuns, claimNextRun, enqueueManual, maintainQueue, readWorkerHeartbeat,
   type WorkRun, type WorkerOptions, type WorkerTransition } from './queue.ts';
 export { executeClaim } from './execute.ts';
+export { workNextTask } from './ai.ts';
+export { configuredWorkModel, type WorkModel } from './models.ts';
 
 const workPerTick = 8;
 

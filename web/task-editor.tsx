@@ -40,6 +40,7 @@ function string(form: FormData, key: string) { return String(form.get(key) ?? ''
 
 const capabilities = [
   ['manual', 'Manual evidence'],
+  ['ai_work', 'AI written work'],
   ['cash_book', 'Office Cash Book'],
   ['email_draft', 'Simulated email draft'],
 ];
@@ -74,7 +75,7 @@ export function TaskEditor({ api, workspace, task, department, employee, close, 
     <div className="form-grid">
       <div className="span-two"><Field label="Task title"><input name="title" required maxLength={180} defaultValue={task?.title} autoFocus /></Field></div>
       <Field label="Department"><select name="department_id" required value={departmentId} disabled={Boolean(task)} onChange={event => { setDepartmentId(event.target.value); setAgentId(''); }}><option value="">Choose department</option>{departments.filter(item => !item.archived || item.id === departmentId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-      <Field label="Employee" help={task?.agent_id ? 'Use Handover to change an existing assignment.' : undefined}><select name="agent_id" value={agentId} disabled={Boolean(task?.agent_id)} onChange={event => setAgentId(event.target.value)}><option value="">Unassigned draft</option>{scopedAgents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}{agent.enabled ? '' : ' · Disabled'}</option>)}</select></Field>
+      <Field label="Agent" help={task?.agent_id ? 'Use Handover to change an existing assignment.' : undefined}><select name="agent_id" value={agentId} disabled={Boolean(task?.agent_id)} onChange={event => setAgentId(event.target.value)}><option value="">Unassigned draft</option>{scopedAgents.map(agent => <option key={agent.id} value={agent.id}>{agent.name}{agent.enabled ? '' : ' · Disabled'}</option>)}</select></Field>
       {!task && workspace.accounts.length > 1 && <div className="span-two"><Field label="Requester"><select key={departmentId} name="requester_id" defaultValue={workspace.viewer.id}>{workspace.accounts.filter(account => !account.department_id || account.department_id === departmentId).map(account => <option value={account.id} key={account.id}>{account.name}</option>)}</select></Field></div>}
       <Field label="Priority"><select name="priority" defaultValue={task?.priority || 'normal'}>{['low', 'normal', 'high', 'urgent'].map(priority => <option key={priority} value={priority}>{label(priority)}</option>)}</select></Field>
       <Field label="Deadline" help={company.timezone}><input name="due_at" type="datetime-local" defaultValue={toLocalInput(task?.due_at, company.timezone)} /></Field>
@@ -82,8 +83,8 @@ export function TaskEditor({ api, workspace, task, department, employee, close, 
       <div className="span-two"><Field label="Instructions and prompt"><textarea name="prompt" rows={5} defaultValue={task?.prompt} /></Field></div>
       <Field label="Acceptance criteria"><textarea name="acceptance" rows={2} defaultValue={task?.acceptance} /></Field>
       <Field label="Output and evidence requirements"><textarea name="output_requirements" rows={2} defaultValue={task?.output_requirements} /></Field>
-      <Field label="Capability" help="Choose an adapter configured for this employee."><input name="capability" list="task-capabilities" required value={capability} onChange={event => setCapability(event.target.value)} /><datalist id="task-capabilities">{capabilities.map(([key, title]) => <option key={key} value={key}>{title}</option>)}</datalist></Field>
-      <Field label="Time budget (seconds)"><input name="budget_seconds" type="number" min={1} max={86400} required defaultValue={task?.budget_seconds || 60} /></Field>
+      <Field label="Capability" help="Choose an adapter configured for this agent."><input name="capability" list="task-capabilities" required value={capability} onChange={event => setCapability(event.target.value)} /><datalist id="task-capabilities">{capabilities.map(([key, title]) => <option key={key} value={key}>{title}</option>)}</datalist></Field>
+      <Field label="Time budget (seconds)"><input name="budget_seconds" type="number" min={1} max={86400} required key={task ? 'saved' : capability === 'ai_work' ? 'ai' : 'local'} defaultValue={task?.budget_seconds || (capability === 'ai_work' ? 900 : 60)} /></Field>
       <Field label="Adapter inputs (JSON)" help={capability === 'cash_book' ? '{"amount_paise":1500,"description":"chai","book":"Office Cash Book"}' : capability === 'email_draft' ? '{"subject_contains":"quote"} or {"source_id":"simulated-quote-001"}' : undefined}><textarea name="inputs" className="mono" rows={4} value={inputs} onChange={event => setInputs(event.target.value)} /></Field>
       <Field label="Dependencies" help="Use Ctrl or Cmd to select multiple tasks."><select name="dependencies" multiple size={4} defaultValue={task?.dependencies || []}>{tasks.filter(item => item.id !== task?.id && item.department_id === departmentId).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
     </div>
@@ -127,7 +128,7 @@ export function HandoverEditor({ api, workspace, task, close, saved }: { api: Ap
     await api.request(`/tasks/${task.id}/reassign`, 'POST', { agent_id: string(form, 'agent_id'), expected_version: openedVersion.current, completed: string(form, 'completed'), remaining: string(form, 'remaining'), blockers: string(form, 'blockers') });
   }}>
     <div className="form-grid single-column">
-      <Field label="Receiving employee"><select name="agent_id" required defaultValue=""><option value="" disabled>Choose employee</option>{workspace.agents.filter(agent => agent.department_id === task.department_id && agent.id !== task.agent_id && !agent.archived && agent.enabled).map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select></Field>
+      <Field label="Receiving agent"><select name="agent_id" required defaultValue=""><option value="" disabled>Choose agent</option>{workspace.agents.filter(agent => agent.department_id === task.department_id && agent.id !== task.agent_id && !agent.archived && agent.enabled).map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}</select></Field>
       <Field label="Completed work"><textarea name="completed" rows={2} required /></Field>
       <Field label="Remaining steps"><textarea name="remaining" rows={2} required /></Field>
       <Field label="Blockers"><textarea name="blockers" rows={2} required /></Field>

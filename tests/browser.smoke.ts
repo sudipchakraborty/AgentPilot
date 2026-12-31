@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,12 +29,30 @@ async function confirm(page: Page) {
 test('desktop office uses the live demo API, explicit proposals, voice fallback and persisted assignments', { skip: !browserPath && 'Set AGENTPILOT_BROWSER_PATH to a Chromium executable.', timeout: 60_000 }, async t => {
   assert.ok(existsSync('dist/web/index.html'), 'Run npm run build before the browser smoke test.');
   const dataDir = mkdtempSync(join(tmpdir(), 'agentpilot-browser-'));
-  const env = { AGENTPILOT_MODE: 'demo', AGENTPILOT_DATA_DIR: dataDir };
+  // A local stand-in for Ollama. The first task takes two parts, and later requests finish at once.
+  let modelCalls = 0;
+  const model = createServer((request, response) => {
+    let body = '';
+    request.setEncoding('utf8').on('data', chunk => { body += chunk; }).on('end', () => {
+      if (body.includes('Greet the vendor')) {
+        const step = body.includes('Answer: Asha') ? { status: 'done', output: 'Hello Asha.', note: 'Used the name.' } : { status: 'blocked', output: '', note: 'What is the vendor called?' };
+        return response.end(JSON.stringify({ message: { content: JSON.stringify(step) }, done: true, done_reason: 'stop' }));
+      }
+      const first = ++modelCalls === 1;
+      const step = first ? { status: 'continue', output: '# Vendor note', note: 'Wrote the heading.' } : { status: 'done', output: `Body from call ${modelCalls}.`, note: 'Finished the note.' };
+      response.end(JSON.stringify({ message: { content: JSON.stringify(step) } }) + '\n' + JSON.stringify({ done: true, done_reason: 'stop' }) + '\n');
+    });
+  }).listen(0, '127.0.0.1');
+  await once(model, 'listening');
+  const modelAddress = model.address();
+  assert.ok(modelAddress && typeof modelAddress !== 'string');
+  const env = { AGENTPILOT_MODE: 'demo', AGENTPILOT_DATA_DIR: dataDir, AGENTPILOT_OLLAMA_MODEL: 'fixture', AGENTPILOT_OLLAMA_URL: `http://127.0.0.1:${modelAddress.port}` };
   const office = openOffice(configuration(env), env);
   const stop = startWorker(office, env);
   const server = createOfficeServer(office, { env });
   t.after(async () => {
     await stop();
+    model.close();
     await new Promise<void>(resolve => server.close(() => resolve()));
     office.db.close();
     rmSync(dataDir, { recursive: true, force: true });
@@ -65,7 +84,7 @@ test('desktop office uses the live demo API, explicit proposals, voice fallback 
     Object.assign(globalThis, { SpeechRecognition: MockSpeech });
   });
   await page.goto(`http://127.0.0.1:${address.port}`);
-  await page.getByRole('heading', { name: 'Manager overview' }).waitFor();
+  await page.getByRole('heading', { name: 'Office overview' }).waitFor();
   await page.getByRole('button', { name: 'Voice settings' }).click();
   await page.getByLabel('Allow browser speech recognition').check();
   await page.getByLabel('Speech language').selectOption('bn-IN');
@@ -87,20 +106,54 @@ test('desktop office uses the live demo API, explicit proposals, voice fallback 
   const picker = page.getByRole('dialog', { name: 'Open workspace' });
   await picker.getByRole('combobox').selectOption({ label: 'Browser Smoke Office' });
   await picker.getByRole('button', { name: 'Open workspace' }).click();
-  await page.getByRole('heading', { name: 'Manager overview' }).waitFor();
+  await page.getByRole('heading', { name: 'Office overview' }).waitFor();
   await preview(page, 'create department Quality');
   await confirm(page);
   await preview(page, 'create agent Mira in Quality');
   await confirm(page);
-  await page.getByRole('button', { name: /Mira/ }).waitFor();
+  const sidebar = page.getByRole('complementary', { name: 'Agents' });
+  await sidebar.getByRole('button', { name: /Mira/ }).waitFor();
 
   await page.getByText('File', { exact: true }).click();
   await page.getByRole('button', { name: 'Open Workspace' }).click();
   await picker.getByRole('combobox').selectOption({ label: 'AgentPilot Demo Office' });
   await picker.getByRole('button', { name: 'Open workspace' }).click();
-  await page.getByRole('button', { name: /Nandini/ }).click();
+  await sidebar.getByRole('button', { name: /Nandini/ }).click();
   await page.getByRole('heading', { name: 'Nandini', exact: true }).waitFor();
+
+  await page.getByLabel('What should Nandini do?').fill('Write a short vendor note');
   await page.getByRole('button', { name: 'Assign task' }).click();
+  const card = page.getByRole('article', { name: 'Write a short vendor note' });
+  const expand = async () => { if (await card.locator('.task-card-head').getAttribute('aria-expanded') === 'false') await card.locator('.task-card-head').click(); };
+  await expand();
+  await card.getByText('# Vendor note\n\nBody from call 2.').waitFor();
+  await card.getByLabel('Feedback (needed to send it back)').fill('Add the delivery date.');
+  await card.getByRole('button', { name: 'Send back and redo' }).click();
+  await card.getByText('Body from call 3.').waitFor();
+  if (process.env.AGENTPILOT_SMOKE_SCREENSHOT) await page.screenshot({ path: process.env.AGENTPILOT_SMOKE_SCREENSHOT.replace('.png', '-agent.png') });
+  await card.getByRole('button', { name: 'Approve result' }).click();
+  await page.getByRole('button', { name: 'Done 1' }).click();
+  await card.getByText('Approved result').waitFor();
+  await page.getByLabel('What should Nandini do?').fill('Greet the vendor');
+  await page.getByRole('button', { name: 'Assign task' }).click();
+  await page.getByRole('button', { name: /^Open \d/ }).click();
+  const greeting = page.getByRole('article', { name: 'Greet the vendor' });
+  await greeting.waitFor();
+  if (await greeting.locator('.task-card-head').getAttribute('aria-expanded') === 'false') await greeting.locator('.task-card-head').click();
+  await greeting.getByText('What is the vendor called?').first().waitFor();
+  await greeting.getByLabel('Your answer').fill('Asha');
+  await greeting.getByRole('button', { name: 'Answer and continue' }).click();
+  await greeting.getByText('Hello Asha.').waitFor();
+  await greeting.getByRole('button', { name: 'Approve result' }).click();
+  await page.getByRole('button', { name: 'Done 2' }).click();
+  const insights = page.getByRole('complementary', { name: 'Metrics' });
+  await insights.getByRole('heading', { name: 'Nandini’s metrics' }).waitFor();
+  await insights.getByRole('button', { name: 'Hide metrics' }).click();
+  await sidebar.getByRole('button', { name: 'Hide agents' }).click();
+  if (process.env.AGENTPILOT_SMOKE_SCREENSHOT) await page.screenshot({ path: process.env.AGENTPILOT_SMOKE_SCREENSHOT.replace('.png', '-collapsed.png') });
+  await sidebar.getByRole('button', { name: 'Show agents' }).click();
+  await insights.getByRole('button', { name: 'Show metrics' }).click();
+  await page.getByRole('button', { name: 'More options' }).click();
   await page.getByLabel('Task title').fill('Check smoke-test evidence');
   await page.getByLabel('Instructions and prompt').fill('First revision');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -114,8 +167,10 @@ test('desktop office uses the live demo API, explicit proposals, voice fallback 
   await task.getByText(/Version 1/).waitFor();
   await task.getByRole('button', { name: 'Close dialog' }).click();
   await page.reload();
-  await page.getByRole('button', { name: /Nandini/ }).click();
-  await page.getByRole('button', { name: 'Check smoke-test evidence', exact: true }).click();
+  await sidebar.getByRole('button', { name: /Nandini/ }).click();
+  const manualCard = page.getByRole('article', { name: 'Check smoke-test evidence' });
+  if (await manualCard.locator('.task-card-head').getAttribute('aria-expanded') === 'false') await manualCard.locator('.task-card-head').click();
+  await manualCard.getByRole('button', { name: 'Open full view' }).click();
   await task.getByText('Second revision', { exact: true }).waitFor();
   await task.getByRole('button', { name: 'Add manual evidence' }).click();
   const upload = page.getByRole('dialog', { name: 'Submit manual evidence' });

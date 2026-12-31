@@ -28,8 +28,9 @@ export interface Draft { id: string; task_id: string; run_id: string; source_id:
 export interface Notice { id: string; task_id: string; event?: string; title?: string; message?: string; created_at: string; read_at?: string | null }
 export interface MailPreview { id: string; task_id: string; event?: string; recipient_email?: string; recipient?: string; subject?: string; body?: string; status?: string; state?: string; created_at?: string; available_at?: string; sent_at?: string; attempts?: number; error?: string }
 export interface TaskVersion { version: number; prompt: string; created_at?: string; actor_id?: string }
+export interface WorkStep { id: string; run_id: string; task_version: number; status: 'continue' | 'done' | 'blocked'; output: string; note: string; created_at: string }
 export interface Handover { id: string; created_at: string; completed: string; remaining: string; blockers: string; original_prompt: string; evidence_ids?: string[]; from_agent_id?: string; to_agent_id?: string }
-export interface TaskDetail { task: Task; versions: TaskVersion[]; handovers: Handover[]; schedule: Schedule | null; runs: Run[]; evidence: Evidence[]; artifacts: Artifact[]; drafts: Draft[] }
+export interface TaskDetail { task: Task; versions: TaskVersion[]; handovers: Handover[]; schedule: Schedule | null; runs: Run[]; steps: WorkStep[]; evidence: Evidence[]; artifacts: Artifact[]; drafts: Draft[] }
 export interface Metric { agent_id: string | null; agent_name?: string; department_id?: string; department_name?: string; [field: string]: string | number | string[] | null | undefined }
 export interface Metrics { definitions: Record<string, string> | string[]; rows: Metric[] }
 export interface Settings { events: string[]; recipient_ids: string[] }
@@ -37,7 +38,7 @@ export interface Worker { online?: boolean; observed_at?: string; last_seen_at?:
 export interface Workspace {
   demo: boolean; users: Viewer[]; accounts: Viewer[]; companies: Company[]; viewer: Viewer; company: Company; departments: Department[]; agents: Employee[];
   tasks: Task[]; schedules: Schedule[]; runs: Run[]; evidence: Evidence[]; drafts: Draft[]; notifications: Notice[];
-  outbox: MailPreview[]; metrics?: Metrics; worker: Worker | null; settings: Settings; providers: { ai: boolean; smtp: boolean };
+  outbox: MailPreview[]; metrics?: Metrics; worker: Worker | null; settings: Settings; providers: { ai: boolean; work: string | null; smtp: boolean };
 }
 export interface Identity { user: string; company: string }
 export type Api = ReturnType<typeof createApi>;
@@ -84,7 +85,18 @@ export function createApi(identity: Identity) {
 
 export const canManageWork = (role: Role) => ['owner', 'admin', 'manager', 'lead'].includes(role);
 export const canManageCompany = (role: Role) => ['owner', 'admin'].includes(role);
-export const label = (text?: string | null) => text ? text.replaceAll('_', ' ').replace(/\b\w/g, first => first.toUpperCase()) : '—';
+export const label = (text?: string | null) => text ? text.replaceAll('_', ' ').replace(/\b\w/g, first => first.toUpperCase()).replace(/\bAi\b/g, 'AI') : '—';
+export const isOverdue = (task: Task) => Boolean(task.due_at) && Date.parse(task.due_at!) < Date.now() && !['verified_complete', 'cancelled'].includes(task.state);
+/** Work that waits for a person: a review, an answer, a failed run or a ledger approval. */
+export const needsYou = (task: Task) => ['awaiting_review', 'blocked', 'failed'].includes(task.state) || (task.capability === 'cash_book' && task.state === 'assigned' && !task.approved_at);
+
+export function duration(seconds: unknown) {
+  if (seconds === null || seconds === undefined) return '—';
+  const value = Math.round(Number(seconds));
+  if (value < 60) return `${value} s`;
+  if (value < 3600) return `${Math.floor(value / 60)}m ${value % 60}s`;
+  return `${Math.floor(value / 3600)}h ${Math.floor(value % 3600 / 60)}m`;
+}
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 
 export function formatDate(value?: string | null, timezone = 'Asia/Kolkata', includeYear = false) {

@@ -1,6 +1,7 @@
 import { one } from '../db.ts';
 import { conflict, requireRole, workRoles, type Body, type Viewer } from '../model.ts';
 import type { Office } from '../office.ts';
+import { queueNow } from '../work-control.ts';
 import type { ManagerAction, ManagerScope } from './types.ts';
 
 /** Expose only the records required to resolve Manager commands for the authenticated viewer. */
@@ -41,11 +42,15 @@ export function executeManagerAction(office: Office, viewer: Viewer, action: Man
     case 'create_company': return office.createCompany(viewer, { name: action.name });
     case 'create_department': return office.saveDepartment(viewer, { name: action.name });
     case 'create_agent': return office.saveAgent(viewer, { name: action.name, department_id: action.department_id });
-    case 'assign_task': return office.saveTask(viewer, {
+    case 'assign_task': {
+      const task = office.saveTask(viewer, {
       title: action.title, department_id: action.department_id, agent_id: action.agent_id,
       objective: action.objective ?? action.title, acceptance: action.acceptance, prompt: action.prompt, due_at: action.due_at,
       capability: action.capability, inputs: action.inputs,
-    });
+      });
+      if (action.capability === 'ai_work') queueNow(office, viewer, task.id, task.version);
+      return task;
+    }
     case 'assign_existing_task': return office.saveTask(viewer, { agent_id: action.agent_id, expected_version: action.expected_version }, action.task_id);
     case 'edit_task': return office.saveTask(viewer, { prompt: action.prompt, expected_version: action.expected_version }, action.task_id);
     case 'reassign_task': return handover(office, viewer, action);

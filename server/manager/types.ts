@@ -39,6 +39,7 @@ export type ManagerAction =
     | { capability?: undefined; inputs?: undefined }
     | { capability: 'cash_book'; inputs: { amount_paise: number; description: string; book: 'Office Cash Book' } }
     | { capability: 'email_draft'; inputs: { source_id: string } }
+    | { capability: 'ai_work'; inputs?: undefined }
   ))
   | { type: 'assign_existing_task'; task_id: string; expected_version: number; agent_id: string }
   | { type: 'edit_task'; task_id: string; expected_version: number; prompt: string }

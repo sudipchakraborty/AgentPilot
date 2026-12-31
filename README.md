@@ -12,11 +12,37 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Open [AgentPilot](http://127.0.0.1:4310). `powershell.exe -ExecutionPolicy Bypass -File .\Run-AgentPilot.ps1` performs the dependency check, build and startup in one command. The server binds to loopback and starts the worker by default. For a separate worker process, set `AGENTPILOT_EMBED_WORKER=0` before starting the server and run `npm.cmd run worker` in a second PowerShell window. The Manager overview shows worker heartbeat and upcoming work.
+Open [AgentPilot](http://127.0.0.1:4310). `powershell.exe -ExecutionPolicy Bypass -File .\Run-AgentPilot.ps1` performs the dependency check, build and startup in one command. The server binds to loopback and starts the worker by default. For a separate worker process, set `AGENTPILOT_EMBED_WORKER=0` before starting the server and run `npm.cmd run worker` in a second PowerShell window. The right panel shows worker status and upcoming work.
 
 Startup creates `data/demo/office.sqlite` and `data/demo/workspace/`. Demo mode offers six sample human roles, the Purchase, Embedded Systems, Software, AI and R&D departments, and the virtual employees Nandini and Oishi. Stop the demo API and worker before running `npm.cmd run demo:reset`. The command moves the previous demo folder to a uniquely named backup and creates a new demo. Live data uses `data/live/`. To use another data root or port, copy `.env.example` to `.env` and edit it.
 
 For a private local office, set `AGENTPILOT_MODE=live`, `AGENTPILOT_OWNER_EMAIL`, `AGENTPILOT_OWNER_PASSWORD` (at least 12 characters), and optionally `AGENTPILOT_COMPANY_NAME` before the first live startup. The Owner can add accounts and set department scope. Initial credentials are hashed in SQLite and can be removed from `.env` after initialization. Live mode requires a local sign-in. The repository ignores local credentials, databases and generated files.
+
+## Your office at a glance
+
+- **Left panel:** create agents, search or filter them, and select one. It collapses to a strip of avatars.
+- **Middle:** the selected agent's profile, a box to give it a task or a command, and one collapsible card per task. A card shows progress, the result, and what to do next.
+- **Right panel:** metrics for the selected agent, or for the whole office on other pages. It collapses too.
+
+## Connect an AI model
+
+Agents need a text model to do written work on their own. Copy `.env.example` to `.env`, choose one option, then restart AgentPilot. **Office systems** in the right panel shows the connected model.
+
+| Option | Settings | Where task text goes |
+| --- | --- | --- |
+| Ollama, free and local | Install [Ollama](https://ollama.com), pull a model, then set `AGENTPILOT_OLLAMA_MODEL` to its name | Stays on this computer |
+| Claude API, paid per use | `AGENTPILOT_AI_PROVIDER=claude`, then run `ant auth login` or set `ANTHROPIC_API_KEY` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) | Sent to Anthropic |
+
+The default Claude model is `claude-opus-5-6`, which requires 30-day data retention. Set `AGENTPILOT_CLAUDE_MODEL` to use another. If a request is declined by a safety check, the API may answer with a fallback Claude model.
+
+How an agent works on an AI task:
+
+1. It receives its role and instructions, the company instructions, the task, approved results of the tasks it depends on, and any reviewer feedback.
+2. It writes in parts until the result is done, up to 12 parts per run. Each part is saved, so a retry or restart continues from there.
+3. If it needs information, it stops and asks. Answer on the task card and it continues.
+4. Finished work waits for a person. Approve it, or send it back with feedback and the agent redoes it.
+
+Each worker handles one AI task at a time and the rest wait in order. Agents only write text: they cannot browse, send email or run programs. Results can contain mistakes, so check them before approving. Tasks without the AI capability work as before.
 
 ## Roles
 
@@ -30,11 +56,11 @@ For a private local office, set `AGENTPILOT_MODE=live`, `AGENTPILOT_OWNER_EMAIL`
 | Auditor | Company or configured department | Read scoped tasks, work evidence, reports and audit entries |
 | Worker | Task department and granted adapter capability | Claim queued occurrences and execute an approved, typed local action |
 
-An Owner or Admin can grant adapter capabilities. Managers and Department Leads can create employees with the manual capability. The requester and task owner receive enabled transition notices only while they have access. Additional recipients must be explicitly configured and have access to the same task. Owners and Admins can preview recipients in Settings.
+An Owner or Admin can grant adapter capabilities. Agents created by an Owner or Admin can do manual and AI written work by default. Managers and Department Leads can create agents with the manual capability. The requester and task owner receive enabled transition notices only while they have access. Additional recipients must be explicitly configured and have access to the same task. Owners and Admins can preview recipients in Settings.
 
 ## Demo walkthrough
 
-1. Open **Manager** and enter `create company Harbour Office`. Inspect the preview and confirm. Open the new workspace from **File → Open Workspace**. In that workspace, confirm `create department Finance` and `create agent Tara in Finance`.
+1. In **Overview**, enter `create company Harbour Office`. Inspect the preview and confirm. Open the new workspace from **File → Open Workspace**. In that workspace, confirm `create department Finance` and `create agent Tara in Finance`.
 2. Reopen the demo company. Preview and confirm `assign Check receipts to Nandini in Purchase`, then `update Check receipts prompt to Compare the receipt dates and attach a checklist.`. Select Nandini from the Purchase folder to see the assignment and saved prompt. Open the version history to see previous text. Use **File → Export** to edit the versioned Markdown, then review/import it from the task editor. A stale export produces a conflict.
 3. For manual work, upload the output file from the task workspace. Review its checksummed evidence. Reject a review with a note to block the task, then hand it over to Oishi. The handover records the original prompt, evidence references, completed work, remaining steps and blockers under the same task ID.
 4. Enter `add ₹15 chai expense to Office Cash Book`. Confirm the assignment, select **Approve execution**, and run the task. Open the ledger readback. The adapter writes integer paise, records UTC and an explicit Asia/Kolkata timestamp, and updates monthly totals for the scoped Cash Book. Review the evidence to mark the task Verified Complete. Repeating execution for the same approved version produces no additional entry.
@@ -45,6 +71,8 @@ An Owner or Admin can grant adapter capabilities. Managers and Department Leads 
 
 ```text
 status Nandini
+ask Nandini to draft a vendor checklist
+Nandini কে বলো একটি চেকলিস্ট লেখো
 assign existing Check receipts to Nandini in Purchase
 reassign Check receipts to Oishi in Purchase
 schedule Check receipts weekends 06:00–07:00

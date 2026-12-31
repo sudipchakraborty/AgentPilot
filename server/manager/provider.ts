@@ -13,6 +13,7 @@ const instructions = [
   'Do not invent an employee or department. Do not convert a general question into a mutation.',
   'Grammar: create company NAME | create department NAME | create agent NAME in DEPARTMENT',
   'assign TITLE to NAME [in DEPARTMENT] | assign existing TITLE to NAME [in DEPARTMENT]',
+  'ask NAME [in DEPARTMENT] to REQUEST (the agent does written work with AI)',
   'update TITLE prompt to TEXT | reassign TITLE to NAME [in DEPARTMENT]',
   'schedule TITLE manual | schedule TITLE once YYYY-MM-DDTHH:mm | schedule TITLE daily HH:mm-HH:mm',
   'schedule TITLE weekends HH:mm-HH:mm | schedule TITLE weekdays DAY,DAY HH:mm-HH:mm | schedule TITLE continuous every SECONDS',

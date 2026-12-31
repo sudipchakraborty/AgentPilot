@@ -9,7 +9,7 @@ export { ManagerCommandError } from './types.ts';
 const commandLimit = 13_000;
 const proposalLifetimeMs = 15 * 60 * 1000;
 const expiredRetentionMs = 24 * 60 * 60 * 1000;
-const examples = 'Try “status”, “create agent Tara in Purchase”, “assign File slips to Nandini in Purchase”, or “schedule File slips weekends 06:00–07:00”.';
+const examples = 'Try “status”, “create agent Tara in Purchase”, “ask Nandini to draft a vendor checklist”, “assign File slips to Nandini in Purchase”, or “schedule File slips weekends 06:00–07:00”.';
 
 interface ProposalRow {
   payload: string;

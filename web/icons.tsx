@@ -9,6 +9,7 @@ const icons = {
   plus: <path d="M12 5v14M5 12h14"/>,
   down: <path d="m6 9 6 6 6-6"/>,
   right: <path d="m9 6 6 6-6 6"/>,
+  left: <path d="m15 6-6 6 6 6"/>,
   clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
   check: <><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,
   alert: <><path d="M10.3 4.1 2.7 18a1.7 1.7 0 0 0 1.5 2.5h15.6a1.7 1.7 0 0 0 1.5-2.5L13.7 4.1a2 2 0 0 0-3.4 0ZM12 9v4m0 3h.01"/></>,
